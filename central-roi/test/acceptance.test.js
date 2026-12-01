@@ -120,3 +120,36 @@ test('criativos, ofertas, páginas e financeiro', () => {
   const p3 = d.projectFor(db, d.auth(db, 'tok-owner-2'), 3, true);
   assert.throws(() => an.deleteCost(db, owner, p3, f.costs[0].id), /não encontrado/);
 });
+import * as cv from '../src/creative.js';
+import { MetaClient, syncCreatives } from '../src/meta.js';
+import { readFileSync } from 'node:fs';
+const AD = '[TS] Vendas Traço e Som – CBO›Aberto 25-45›Vídeo gancho dor';
+test('painel do criativo: vídeo→storyboard, curva, transcrição, quedas, copy, padrões', () => {
+  const { db, p } = setup(); importMetaCsv(db, p, DEMO_CSV);
+  const r = cv.ingestVideo(db, p, AD, readFileSync(new URL('../fixtures/demo.mp4', import.meta.url)));
+  assert.ok(r.duration > 23 && r.duration < 25); assert.equal(r.frames, 12);
+  assert.throws(() => cv.ingestVideo(db, p, AD, Buffer.from('não é vídeo')), /vídeo válido/);
+  cv.setCurve(db, p, AD, [100, 40, 35, 34, 20, 19]);
+  cv.setTranscript(db, p, AD, [{ t: 0, end: 1, text: 'Gancho' }, { t: 1, end: 4, text: 'Meio' }, { t: 4, end: 6, text: 'Clique no link' }]);
+  const det = cv.creativeDetail(db, p, AD, '2026-11-30', '2026-11-30');
+  assert.equal(det.frames.length, 12); assert.equal(det.hook.toFixed(3), (310 / 980).toFixed(3));
+  assert.deepEqual(det.drops.map(d => [d.t, d.drop, d.text]), [[1, 60, 'Meio'], [4, 14, 'Clique no link'], [2, 5, 'Meio']]);
+  assert.equal(cv.copy(db, p, '2026-11-30', '2026-11-30')[0].ctas[0].text, 'Clique no link');
+  assert.equal(cv.patterns(db, p, '2026-11-30', '2026-11-30').enough, false);
+  assert.equal(cv.retention(db, p, '2026-11-30', '2026-11-30').remix, null);
+  const p3 = d.projectFor(db, d.auth(db, 'tok-owner-2'), 3, true);
+  assert.throws(() => cv.setCurve(db, p3, AD, [1]), /não pertence/);
+});
+test('adaptador Meta: sem token bloqueia; paginação, backoff e curva por segundo', async () => {
+  assert.throws(() => new MetaClient(''), /aguardando token/);
+  const { db, p } = setup(); importMetaCsv(db, p, DEMO_CSV);
+  let calls = 0; const fake = async u => { calls++; const s = String(u);
+    const ok = j => ({ ok: true, json: async () => j });
+    if (s.includes('/ads') && !s.includes('after=')) return calls === 1 ? { ok: false, status: 400, json: async () => ({ error: { code: 17, message: 'limite' } }) } : ok({ data: [{ id: '111', name: 'Vídeo gancho dor', creative: {} }], paging: { next: 'x', cursors: { after: 'c2' } } });
+    if (s.includes('/ads')) return ok({ data: [{ id: '222', name: 'Vídeo depoimento', creative: {} }] });
+    if (s.includes('/insights')) return ok({ data: [{ video_play_curve_actions: [{ value: [100, 50, 30] }] }] });
+    throw new Error('url inesperada ' + s); };
+  const r = await syncCreatives(db, p, new MetaClient('tok', fake), '123', { from: '2026-11-30', to: '2026-11-30' });
+  assert.equal(r.synced, 2);
+  assert.deepEqual(cv.creativeDetail(db, p, AD, '2026-11-30', '2026-11-30').curve, [100, 50, 30]);
+});

@@ -11,7 +11,7 @@
 | F05b | Atribuição de vendas (pendente/auto/manual) | validado em teste | regras de janela, sugestões |
 | F20 | Configurações: Tags, Parâmetros de URL, Importar vendas (prévia + confirmação) | validado em teste | conectar contas (token Meta), plataformas (Wiven), usuários, alertas |
 | F07 | Rastreador próprio (t.js: page_view, checkout por clique, lead; repassa UTMs ao checkout) | validado em teste | CAPI Meta (token), diagnóstico de instalação |
-| F09 | Criativos: grade/tabela, critério de campeão editável, estágios, gancho 3s, retenção 25–100%, CSV | validado em teste | curva por segundo, transcrição, copy e padrões (precisam da API/vídeo) |
+| F09 | Criativos: grade c/ capa, Retenção (Gancho/Corpo/CTA/Compra), Copy, Padrões, Remontagens; painel com vídeo, curva por segundo × média, quedas, storyboard (ffmpeg), transcrição | validado em teste (adaptador Meta com mock) | homologar com token Meta (ads_read); transcrição automática precisa de chave de serviço de voz |
 | F10 | Ofertas e bumps: receita, participação, adesão | validado em teste | catálogo/versões de oferta, downsell |
 | F11 | Páginas de venda: visitas→checkout por URL, amostra mínima, melhor página | validado em teste | países/estados (precisa geo do gateway) |
 | F13 | Simulador: funil + mix bump/upsell + taxas + cenários + empate | implementado (cliente) | salvar cenários |

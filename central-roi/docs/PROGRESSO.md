@@ -30,6 +30,11 @@ Stack: Node 22, `node:sqlite`, zero dependências. Migração p/ PostgreSQL plan
 Criativos, Ofertas e bumps, Páginas de venda (+ rastreador `/t.js` e `POST /collect/:projeto`), Simulador, Financeiro. 10 testes passando.
 Pendentes de credencial: Meta (Insights/CAPI/curva de vídeo), Wiven (webhook). Pendente de decisão: hospedagem.
 
+## Ciclo 6 — Criativos no padrão de referência
+- `src/creative.js`: upload de vídeo → duração + storyboard (1 quadro/2 s) + capa; curva por segundo; transcrição; quedas com a frase falada; Copy; Padrões; Remontagens (≥2 transcritos com ≥1000 impressões).
+- `src/meta.js`: cliente Marketing API (paginação por cursor, backoff em limite de taxa, erro de token), `syncCreatives` busca curva `video_play_curve_actions` e baixa o vídeo. Testado com fetch simulado; homologação real pendente do token.
+- Requer `ffmpeg`/`ffprobe` no servidor. 12 testes passando.
+
 ## Arquitetura (resumo)
 `src/db.js` esquema · `src/domain.js` regras (auth/escopo, ingestão idempotente, Pix, dashboard) · `src/server.js` HTTP · `public/index.html` painel mobile.
 Dinheiro em centavos; instantes em UTC; fuso por projeto. Métrica sem denominador → `null` (“—”).

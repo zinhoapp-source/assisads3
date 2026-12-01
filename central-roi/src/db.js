@@ -19,6 +19,8 @@ export function openDb(file = ':memory:') {
   CREATE TABLE IF NOT EXISTS cost(id INTEGER PRIMARY KEY, project_id INTEGER NOT NULL REFERENCES project, name TEXT NOT NULL, kind TEXT NOT NULL CHECK(kind IN('fixed_monthly','once','tax_pct')), amount_cents INTEGER, pct REAL, day TEXT);
   CREATE TABLE IF NOT EXISTS track_event(id INTEGER PRIMARY KEY, project_id INTEGER NOT NULL REFERENCES project, session TEXT NOT NULL, type TEXT NOT NULL CHECK(type IN('page_view','initiate_checkout','lead')), url TEXT NOT NULL, utm_source TEXT, utm_campaign TEXT, utm_content TEXT, at TEXT NOT NULL);
   CREATE INDEX IF NOT EXISTS track_event_p ON track_event(project_id, at);
+  CREATE TABLE IF NOT EXISTS ad_creative(project_id INTEGER NOT NULL REFERENCES project, ext_id TEXT NOT NULL, kind TEXT NOT NULL DEFAULT 'video', video_path TEXT, thumb_path TEXT, duration REAL,
+    curve TEXT, transcript TEXT, frames TEXT, source TEXT, updated_at TEXT, PRIMARY KEY(project_id,ext_id));
   CREATE TABLE IF NOT EXISTS audit_log(id INTEGER PRIMARY KEY, workspace_id INTEGER NOT NULL, member_id INTEGER, action TEXT NOT NULL, entity TEXT NOT NULL, entity_id INTEGER, detail TEXT, at TEXT NOT NULL);`);
   return db;
 }
