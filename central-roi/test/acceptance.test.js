@@ -54,3 +54,14 @@ test('denominador zero vira null (—)', () => {
   const { db, p } = setup(); const f = d.dashboard(db, p, '2020-01-01', '2020-01-02');
   assert.equal(f.funnel.ctr, null); assert.equal(f.money.roas_cash, null); assert.equal(f.money.cpa_confirmed_cents, null);
 });
+test('abas: fluxo do dinheiro, bump, aprovação por forma e dia a dia', () => {
+  const { db, p } = setup();
+  d.ingestSale(db, p, sale({ method: 'card' }));
+  d.ingestSale(db, p, sale({ event_key: 'e9', order_id: 'W9', method: 'boleto', status: 'pending', paid_cents: 0, fee_cents: 0, items: [] }));
+  const x = d.details(db, p, '2026-11-29', '2026-11-29');
+  assert.deepEqual(x.flow, { sold: 8800, fees: 880, net: 7920, traffic: 6326, profit: 1594 });
+  assert.deepEqual(x.methods.card, { total: 1, paid: 1 }); assert.deepEqual(x.methods.boleto, { total: 1, paid: 0 });
+  assert.equal(x.kinds.find(k => k.kind === 'bump').c, 2100);
+  assert.equal(x.days[0].bumps, 1); assert.equal(x.days[0].profit_cents, 1594);
+  assert.equal(x.heat[0].n, 1); assert.equal(x.recent.length, 2);
+});

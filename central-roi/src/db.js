@@ -9,7 +9,7 @@ export function openDb(file = ':memory:') {
     spend_cents INTEGER NOT NULL, impressions INTEGER, clicks INTEGER, visits INTEGER, checkouts INTEGER, purchases INTEGER);
   CREATE TABLE IF NOT EXISTS webhook_received(id INTEGER PRIMARY KEY, project_id INTEGER NOT NULL, provider TEXT NOT NULL, event_key TEXT NOT NULL, payload TEXT NOT NULL, received_at TEXT NOT NULL, attempts INTEGER NOT NULL DEFAULT 1, UNIQUE(project_id,provider,event_key));
   CREATE TABLE IF NOT EXISTS orders(id INTEGER PRIMARY KEY, project_id INTEGER NOT NULL REFERENCES project, provider TEXT NOT NULL, external_id TEXT NOT NULL, status TEXT NOT NULL, status_at TEXT NOT NULL,
-    utm_source TEXT, utm_campaign TEXT, created_at TEXT NOT NULL, UNIQUE(project_id,provider,external_id));
+    method TEXT CHECK(method IN('pix','card','boleto')), utm_source TEXT, utm_campaign TEXT, created_at TEXT NOT NULL, UNIQUE(project_id,provider,external_id));
   CREATE TABLE IF NOT EXISTS order_item(id INTEGER PRIMARY KEY, order_id INTEGER NOT NULL REFERENCES orders, sku TEXT NOT NULL, kind TEXT NOT NULL DEFAULT 'front', amount_cents INTEGER NOT NULL);
   CREATE TABLE IF NOT EXISTS money_event(id INTEGER PRIMARY KEY, order_id INTEGER NOT NULL REFERENCES orders, kind TEXT NOT NULL CHECK(kind IN('payment','fee','refund')), amount_cents INTEGER NOT NULL, at TEXT NOT NULL, event_key TEXT NOT NULL, UNIQUE(order_id,kind,event_key));
   CREATE TABLE IF NOT EXISTS pix_manual(id INTEGER PRIMARY KEY, project_id INTEGER NOT NULL REFERENCES project, amount_cents INTEGER NOT NULL, paid_at TEXT NOT NULL, payer TEXT, status TEXT NOT NULL DEFAULT 'pending' CHECK(status IN('pending','confirmed','rejected')), duplicate_of_order INTEGER, order_id INTEGER);

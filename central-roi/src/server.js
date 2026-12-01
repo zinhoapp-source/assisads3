@@ -17,6 +17,8 @@ export function createApp(db) {
         return send(200, d.dashboard(db, d.projectFor(db, m, r[1]), url.searchParams.get('from') ?? '0000', url.searchParams.get('to') ?? '9999'));
       if ((r = url.pathname.match(/^\/api\/projects\/(\d+)\/summary$/)))
         return send(200, d.summary(db, d.projectFor(db, m, r[1]), url.searchParams.get('from'), url.searchParams.get('to')));
+      if ((r = url.pathname.match(/^\/api\/projects\/(\d+)\/details$/)))
+        return send(200, d.details(db, d.projectFor(db, m, r[1]), url.searchParams.get('from'), url.searchParams.get('to')));
       if ((r = url.pathname.match(/^\/api\/projects\/(\d+)\/sales$/)) && req.method === 'POST')
         return send(200, d.ingestSale(db, d.projectFor(db, m, r[1], true), body));
       if ((r = url.pathname.match(/^\/api\/projects\/(\d+)\/pix$/)) && req.method === 'POST')

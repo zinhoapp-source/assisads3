@@ -16,7 +16,7 @@ export function seedDemo(db) {
   const w = [0,0,1,1,1,2,3,4,5,6,6,6,7,6,6,5,5,4,4,3,3,4,4,3]; const tot = w.reduce((a, b) => a + b);
   let acc = 0; const ins = db.prepare("INSERT INTO spend_hourly(project_id,hour_at,source,spend_cents) VALUES(1,?,'demo',?)");
   w.forEach((x, h) => { const c = h === 23 ? 6615 - acc : Math.round(6615 * x / tot); acc += c; ins.run(new Date(Date.UTC(2026, 10, 30, h + 3)).toISOString(), c); });
-  db.exec(`INSERT INTO orders(id,project_id,provider,external_id,status,status_at,created_at) VALUES(900,1,'wiven','demo-1','paid','2026-11-30T21:10:00Z','2026-11-30T21:10:00Z');
-  INSERT INTO order_item(order_id,sku,amount_cents) VALUES(900,'Traço e som',6100);
-  INSERT INTO money_event(order_id,kind,amount_cents,at,event_key) VALUES(900,'payment',6100,'2026-11-30T21:10:00Z','demo-1');`);
+  db.exec(`INSERT INTO orders(id,project_id,provider,external_id,status,status_at,method,created_at) VALUES(900,1,'wiven','demo-1','paid','2026-11-30T21:10:00Z','pix','2026-11-30T21:10:00Z');
+  INSERT INTO order_item(order_id,sku,amount_cents) VALUES(900,'Traço e som',6700);
+  INSERT INTO money_event(order_id,kind,amount_cents,at,event_key) VALUES(900,'payment',6700,'2026-11-30T21:10:00Z','demo-1'),(900,'fee',600,'2026-11-30T21:10:00Z','demo-1');`);
 }

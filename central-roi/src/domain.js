@@ -26,8 +26,8 @@ export function ingestSale(db, project, ev) {
     if (ins.attempts > 1) return { duplicate: true };
     let o = db.prepare('SELECT * FROM orders WHERE project_id=? AND provider=? AND external_id=?').get(project.id, ev.provider, ev.order_id);
     if (!o) {
-      o = db.prepare(`INSERT INTO orders(project_id,provider,external_id,status,status_at,utm_source,utm_campaign,created_at) VALUES(?,?,?,?,?,?,?,?) RETURNING *`)
-        .get(project.id, ev.provider, ev.order_id, ev.status, ev.at, ev.utm_source ?? null, ev.utm_campaign ?? null, ev.at);
+      o = db.prepare(`INSERT INTO orders(project_id,provider,external_id,status,status_at,method,utm_source,utm_campaign,created_at) VALUES(?,?,?,?,?,?,?,?,?) RETURNING *`)
+        .get(project.id, ev.provider, ev.order_id, ev.status, ev.at, ev.method ?? null, ev.utm_source ?? null, ev.utm_campaign ?? null, ev.at);
       for (const it of ev.items ?? []) db.prepare('INSERT INTO order_item(order_id,sku,kind,amount_cents) VALUES(?,?,?,?)').run(o.id, it.sku, it.kind ?? 'front', it.amount_cents);
     } else if (ev.at >= o.status_at) {
       db.prepare('UPDATE orders SET status=?,status_at=? WHERE id=?').run(ev.status, ev.at, o.id);
@@ -58,7 +58,7 @@ export function reviewPix(db, member, project, pixId, status) {
     if (pix.status !== 'pending') throw Object.assign(new Error('already reviewed'), { status: 409 });
     let orderId = null;
     if (status === 'confirmed') {
-      const o = db.prepare(`INSERT INTO orders(project_id,provider,external_id,status,status_at,created_at) VALUES(?,'pix_manual',?,'paid',?,?) RETURNING id`)
+      const o = db.prepare(`INSERT INTO orders(project_id,provider,external_id,status,status_at,method,created_at) VALUES(?,'pix_manual',?,'paid',?,'pix',?) RETURNING id`)
         .get(project.id, `pix-${pix.id}`, pix.paid_at, pix.paid_at);
       db.prepare(`INSERT INTO money_event(order_id,kind,amount_cents,at,event_key) VALUES(?,'payment',?,?,?)`).run(o.id, pix.amount_cents, pix.paid_at, `pix-${pix.id}`);
       orderId = o.id;
@@ -111,4 +111,40 @@ export function summary(db, project, from, to) {
   const no_funnel = db.prepare(`SELECT DISTINCT i.sku FROM order_item i JOIN orders o ON o.id=i.order_id WHERE o.project_id=? AND o.utm_source IS NULL AND date(o.created_at,'-3 hours') BETWEEN ? AND ?`).all(project.id, from, to).map(r => r.sku);
   return { ...cur, previous: { profit_cents: prev.money.profit_cents, spend_cents: prev.money.spend_cents, net_cents: prev.money.net_cents, roas_cash: prev.money.roas_cash },
     approval: ord.n ? Number(ord.paid) / ord.n : null, recovered_whatsapp_cents: recovered, hourly: days === 1 ? hours : null, products_without_funnel: no_funnel };
+}
+
+// Abas Funis / Dinheiro / Horários / Vendas
+const L = "'-3 hours'";
+export function details(db, project, from, to) {
+  const P = [project.id, from, to];
+  const s = summary(db, project, from, to), m = s.money;
+  const methods = Object.fromEntries(['pix', 'card', 'boleto'].map(k => [k, { total: 0, paid: 0 }]));
+  for (const r of db.prepare(`SELECT method, COUNT(*) total, SUM(EXISTS(SELECT 1 FROM money_event e WHERE e.order_id=o.id AND e.kind='payment')) paid
+    FROM orders o WHERE project_id=? AND date(created_at,${L}) BETWEEN ? AND ? AND method IS NOT NULL GROUP BY method`).all(...P)) methods[r.method] = { total: r.total, paid: Number(r.paid) };
+  const kinds = db.prepare(`SELECT i.kind, COUNT(*) n, SUM(i.amount_cents) c FROM order_item i JOIN orders o ON o.id=i.order_id
+    WHERE o.project_id=? AND date(o.created_at,${L}) BETWEEN ? AND ? AND EXISTS(SELECT 1 FROM money_event e WHERE e.order_id=o.id AND e.kind='payment') GROUP BY i.kind`).all(...P);
+  const heat = db.prepare(`SELECT CAST(strftime('%w',created_at,${L}) AS INT) wd, CAST(strftime('%H',created_at,${L}) AS INT) h, COUNT(*) n
+    FROM orders o WHERE project_id=? AND date(created_at,${L}) BETWEEN ? AND ? AND EXISTS(SELECT 1 FROM money_event e WHERE e.order_id=o.id AND e.kind='payment') GROUP BY wd,h`).all(...P);
+  const daily = db.prepare(`WITH d AS (SELECT date(e.at,${L}) day, o.id oid, e.kind, e.amount_cents c FROM money_event e JOIN orders o ON o.id=e.order_id WHERE o.project_id=? AND date(e.at,${L}) BETWEEN ? AND ?)
+    SELECT day, COUNT(DISTINCT CASE WHEN kind='payment' THEN oid END) sales, SUM(CASE WHEN kind='refund' THEN 1 ELSE 0 END) refunds,
+      SUM(CASE kind WHEN 'payment' THEN c ELSE -c END) net,
+      (SELECT COUNT(*) FROM order_item i WHERE i.kind='bump' AND i.order_id IN (SELECT oid FROM d d2 WHERE d2.day=d.day AND d2.kind='payment')) bumps
+    FROM d GROUP BY day`).all(...P);
+  const spendDay = Object.fromEntries(db.prepare(`SELECT day, spend_cents c FROM ad_insight i WHERE project_id=? AND day BETWEEN ? AND ?
+    AND captured_at=(SELECT MAX(captured_at) FROM ad_insight j WHERE j.project_id=i.project_id AND j.day=i.day)`).all(...P).map(r => [r.day, r.c]));
+  const days = [...new Set([...daily.map(r => r.day), ...Object.keys(spendDay)])].sort().reverse().map(day => {
+    const r = daily.find(x => x.day === day) ?? { sales: 0, refunds: 0, net: 0, bumps: 0 }, sp = spendDay[day] ?? 0;
+    return { day, sales: r.sales, bumps: r.bumps, refunds: r.refunds, net_cents: r.net, spend_cents: sp, profit_cents: r.net - sp, roas: sp ? r.net / sp : null };
+  });
+  const recent = db.prepare(`SELECT o.external_id, o.created_at, o.status, o.method, o.utm_source, (SELECT GROUP_CONCAT(sku,' + ') FROM order_item WHERE order_id=o.id) items,
+    (SELECT SUM(CASE kind WHEN 'payment' THEN amount_cents ELSE -amount_cents END) FROM money_event WHERE order_id=o.id) net_cents
+    FROM orders o WHERE project_id=? AND date(created_at,${L}) BETWEEN ? AND ? ORDER BY created_at DESC LIMIT 50`).all(...P);
+  const bands = s.hourly ? Array.from({ length: 8 }, (_, b) => { const hs = s.hourly.slice(b * 3, b * 3 + 3), sp = hs.reduce((a, x) => a + x.spend, 0), rv = hs.reduce((a, x) => a + x.revenue, 0);
+    return { from: b * 3, to: b * 3 + 3, spend: sp, revenue: rv, roas: sp ? rv / sp : null }; }) : null;
+  return { range: s.range, money: m, hourly: s.hourly,
+    funnels: [{ name: project.name, sales: m.paid_orders, net_cents: m.net_cents, spend_cents: m.spend_cents, profit_cents: m.profit_cents, roas: m.roas_cash, cpa_cents: m.cpa_confirmed_cents }],
+    flow: { sold: m.gross_cents, fees: m.fees_cents + m.refunds_cents, net: m.net_cents, traffic: m.spend_cents, profit: m.profit_cents },
+    methods, kinds, ticket_cents: m.paid_orders ? Math.round(m.net_cents / m.paid_orders) : null,
+    heat, bands, losing_spend_share: bands ? (() => { const t = bands.reduce((a, b) => a + b.spend, 0); return t ? bands.filter(b => b.revenue < b.spend).reduce((a, b) => a + b.spend, 0) / t : null; })() : null,
+    days, recent };
 }
