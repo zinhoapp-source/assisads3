@@ -1,0 +1,3 @@
+{ "name": "central-roi", "private": true, "type": "module",
+  "scripts": { "start": "node --no-warnings src/server.js", "test": "node --no-warnings --test test/*.test.js" },
+  "engines": { "node": ">=22.5" } }

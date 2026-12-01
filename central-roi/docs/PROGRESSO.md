@@ -1,0 +1,29 @@
+# Central ROI — Progresso
+
+## Ciclo 1 (01/12/2026) — Fundação + dinheiro conciliado (Fase 0/1 parcial)
+Rodar: `npm test` (6 testes de aceite) · `npm start` → http://localhost:3000 (token demo `tok-owner-1`).
+Stack: Node 22, `node:sqlite`, zero dependências. Migração p/ PostgreSQL planejada (ver ARQUITETURA abaixo).
+
+| Aceite | Status |
+|---|---|
+| 2 workspaces isolados, papéis owner/viewer | validado em teste |
+| Fixture Traço & Som 33→17→4→1, duas capturas de gasto preservadas (R$63,09 export / R$63,26 tela; dashboard usa a mais recente) | validado em teste |
+| Webhook 10x → 1 efeito financeiro (tentativas contadas) | validado em teste (sequencial; concorrência real exige Postgres) |
+| Reembolso parcial + evento fora de ordem | validado em teste |
+| Pix manual: duplicata sinalizada, revisão auditada, receita só após confirmação | validado em teste |
+| Adaptador Wiven | **bloqueado**: falta doc oficial de payload e assinatura. Hoje há só o evento normalizado `POST /api/projects/:id/sales` |
+| Meta Insights / CAPI | não iniciado: falta app Meta + token |
+
+## Arquitetura (resumo)
+`src/db.js` esquema · `src/domain.js` regras (auth/escopo, ingestão idempotente, Pix, dashboard) · `src/server.js` HTTP · `public/index.html` painel mobile.
+Dinheiro em centavos; instantes em UTC; fuso por projeto. Métrica sem denominador → `null` (“—”).
+
+## Dicionário de métricas
+Líquido = pagamentos − taxas − estornos · Lucro = líquido − mídia · ROAS caixa = líquido ÷ mídia · CPA confirmado = mídia ÷ pedidos pagos ·
+CTR = cliques/impressões · Connect = visitas/cliques · Conv. página = checkouts/visitas · Conv. checkout = compras/checkouts.
+
+## Próximo
+1. Docs Wiven (payload + assinatura) → adaptador + verificação de assinatura.
+2. Import CSV Meta validado; depois leitura Meta Insights com paginação.
+3. Login real (hoje: token fixo de demo) e Postgres com RLS.
+4. Rastreador (PageView/IC/Purchase + UTMs) e CAPI com event_id compartilhado.

@@ -1,0 +1,13 @@
+<!doctype html><html lang="pt-BR"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Central ROI</title>
+<style>body{font:15px system-ui;margin:0;padding:16px;background:#0f1115;color:#e8eaed}h1{font-size:20px}.g{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.c{background:#1a1d24;border-radius:10px;padding:12px}.c b{display:block;font-size:20px;margin-top:4px;font-variant-numeric:tabular-nums}.m{color:#9aa0a6;font-size:12px}select,input{padding:8px;border-radius:8px;border:0;margin:4px 0}</style>
+<h1>Central ROI</h1><input id="t" value="tok-owner-1" aria-label="token"> <select id="p" aria-label="projeto"></select><div id="o"></div>
+<script>
+const brl=c=>c==null?'—':(c/100).toLocaleString('pt-BR',{style:'currency',currency:'BRL'}),pct=x=>x==null?'—':(x*100).toFixed(1)+'%';
+const api=u=>fetch(u,{headers:{authorization:'Bearer '+t.value}}).then(r=>r.json());
+async function load(){const ps=await api('/api/projects');if(ps.error)return o.textContent=ps.error;p.innerHTML=ps.map(x=>`<option value=${x.id}>${x.name}</option>`).join('');show()}
+async function show(){const d=await api(`/api/projects/${p.value}/dashboard`);if(d.error)return o.textContent=d.error;const m=d.money,f=d.funnel;
+o.innerHTML='<div class=g>'+[['Receita bruta',brl(m.gross_cents)],['Líquido',brl(m.net_cents)],['Mídia',brl(m.spend_cents)],['Lucro',brl(m.profit_cents)],['ROAS caixa',m.roas_cash?.toFixed(2)??'—'],['CPA confirmado',brl(m.cpa_confirmed_cents)],['Pedidos pagos',m.paid_orders],['Sem UTM',m.orders_without_utm],['Pix pendente',`${d.pending_pix.count} · ${brl(d.pending_pix.amount_cents)}`],
+['CTR',pct(f.ctr)],['Connect rate',pct(f.connect_rate)],['Conv. página',pct(f.page_cvr)],['Conv. checkout',pct(f.checkout_cvr)]].map(([k,v])=>`<div class=c><span class=m>${k}</span><b>${v}</b></div>`).join('')+`</div><p class=m>Fuso ${d.range.tz} · gasto usa a captura mais recente do dia · “—” = sem denominador</p>`}
+t.onchange=load;p.onchange=show;load();
+</script></html>
