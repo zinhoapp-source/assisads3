@@ -12,7 +12,7 @@ test('fixture Traço & Som: funil 33→17→4→1 e gasto da captura mais recent
   assert.deepEqual([f.funnel.clicks, f.funnel.visits, f.funnel.checkouts, f.funnel.purchases], [33, 17, 4, 1]);
   assert.equal(f.funnel.connect_rate.toFixed(3), '0.515'); assert.equal(f.funnel.page_cvr.toFixed(3), '0.235'); assert.equal(f.funnel.checkout_cvr, 0.25);
   assert.equal(f.money.spend_cents, 6326);
-  assert.equal(db.prepare('SELECT COUNT(*) n FROM ad_insight').get().n, 2); // both captures preserved
+  assert.equal(db.prepare('SELECT COUNT(*) n FROM ad_insight WHERE day=\'2026-11-29\'').get().n, 2); // both captures preserved
 });
 test('mesmo webhook 10x → um efeito financeiro', () => {
   const { db, p } = setup(); for (let i = 0; i < 10; i++) d.ingestSale(db, p, sale());

@@ -77,7 +77,7 @@ export function dashboard(db, project, from, to) {
      COALESCE(SUM(CASE WHEN m.kind='refund' THEN m.amount_cents END),0) refunds,
      COUNT(DISTINCT CASE WHEN m.kind='payment' THEN o.id END) paid_orders,
      COUNT(DISTINCT CASE WHEN m.kind='payment' AND o.utm_source IS NULL THEN o.id END) no_utm
-   FROM orders o JOIN money_event m ON m.order_id=o.id WHERE o.project_id=? AND substr(m.at,1,10) BETWEEN ? AND ?`).get(project.id, from, to);
+   FROM orders o JOIN money_event m ON m.order_id=o.id WHERE o.project_id=? AND date(m.at,'-3 hours') BETWEEN ? AND ?`).get(project.id, from, to);
   // one capture per day: the most recent one, so two snapshots of the same day are never summed
   const a = db.prepare(`SELECT COALESCE(SUM(spend_cents),0) spend, SUM(impressions) impressions, SUM(clicks) clicks, SUM(visits) visits, SUM(checkouts) checkouts, SUM(purchases) purchases
     FROM ad_insight i WHERE project_id=? AND day BETWEEN ? AND ? AND captured_at=(SELECT MAX(captured_at) FROM ad_insight j WHERE j.project_id=i.project_id AND j.day=i.day)`).get(project.id, from, to);
@@ -92,4 +92,23 @@ export function dashboard(db, project, from, to) {
       ctr: rate(a.clicks, a.impressions), connect_rate: rate(a.visits, a.clicks), page_cvr: rate(a.checkouts, a.visits), checkout_cvr: rate(a.purchases, a.checkouts) },
     pending_pix: { count: Number(pendingPix.n), amount_cents: pendingPix.c },
   };
+}
+
+// Resumo: período + período anterior equivalente + série horária (fuso do projeto, BRT fixo -3h por ora)
+const shiftDays = (d, n) => new Date(Date.parse(d + 'T00:00:00Z') + n * 864e5).toISOString().slice(0, 10);
+export function summary(db, project, from, to) {
+  const days = Math.round((Date.parse(to) - Date.parse(from)) / 864e5) + 1;
+  const cur = dashboard(db, project, from, to), prev = dashboard(db, project, shiftDays(from, -days), shiftDays(to, -days));
+  const ord = db.prepare(`SELECT COUNT(*) n, SUM(EXISTS(SELECT 1 FROM money_event m WHERE m.order_id=o.id AND m.kind='payment')) paid
+    FROM orders o WHERE project_id=? AND date(created_at,'-3 hours') BETWEEN ? AND ?`).get(project.id, from, to);
+  const recovered = db.prepare(`SELECT COALESCE(SUM(amount_cents),0) c FROM pix_manual WHERE project_id=? AND status='confirmed' AND date(paid_at,'-3 hours') BETWEEN ? AND ?`).get(project.id, from, to).c;
+  const hours = Array.from({ length: 24 }, (_, h) => ({ h, spend: 0, revenue: 0 }));
+  if (days === 1) {
+    for (const r of db.prepare(`SELECT CAST(strftime('%H',hour_at,'-3 hours') AS INT) h, SUM(spend_cents) c FROM spend_hourly WHERE project_id=? AND date(hour_at,'-3 hours')=? GROUP BY h`).all(project.id, from)) hours[r.h].spend = r.c;
+    for (const r of db.prepare(`SELECT CAST(strftime('%H',m.at,'-3 hours') AS INT) h, SUM(CASE m.kind WHEN 'payment' THEN m.amount_cents ELSE -m.amount_cents END) c
+      FROM money_event m JOIN orders o ON o.id=m.order_id WHERE o.project_id=? AND date(m.at,'-3 hours')=? GROUP BY h`).all(project.id, from)) hours[r.h].revenue = r.c;
+  }
+  const no_funnel = db.prepare(`SELECT DISTINCT i.sku FROM order_item i JOIN orders o ON o.id=i.order_id WHERE o.project_id=? AND o.utm_source IS NULL AND date(o.created_at,'-3 hours') BETWEEN ? AND ?`).all(project.id, from, to).map(r => r.sku);
+  return { ...cur, previous: { profit_cents: prev.money.profit_cents, spend_cents: prev.money.spend_cents, net_cents: prev.money.net_cents, roas_cash: prev.money.roas_cash },
+    approval: ord.n ? Number(ord.paid) / ord.n : null, recovered_whatsapp_cents: recovered, hourly: days === 1 ? hours : null, products_without_funnel: no_funnel };
 }

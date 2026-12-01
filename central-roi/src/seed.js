@@ -5,5 +5,18 @@ export function seed(db) {
   INSERT INTO project(id,workspace_id,name) VALUES(1,1,'Traço & Som'),(2,1,'FotoPrática'),(3,2,'Projeto Externo');
   INSERT INTO ad_insight(project_id,day,source,captured_at,spend_cents,impressions,clicks,visits,checkouts,purchases) VALUES
    (1,'2026-11-29','meta_csv_export','2026-11-29T20:00:00Z',6309,1975,33,17,4,1),
-   (1,'2026-11-29','analytics_screen','2026-11-30T12:00:00Z',6326,1975,33,17,4,1);`);
+   (1,'2026-11-29','analytics_screen','2026-11-30T12:00:00Z',6326,1975,33,17,4,1),
+   (1,'2026-11-28','meta_csv_export','2026-11-29T03:00:00Z',5578,1700,28,15,3,1),
+   (1,'2026-11-28','x','x',0,0,0,0,0,0);`);
+  db.exec(`DELETE FROM ad_insight WHERE source='x'`);
+}
+export function seedDemo(db) {
+  db.exec(`INSERT INTO ad_insight(project_id,day,source,captured_at,spend_cents,impressions,clicks,visits,checkouts,purchases) VALUES(1,'2026-11-30','demo_ontem','2026-12-01T03:30:00Z',6615,2100,35,18,4,1)`);
+  // demo "Ontem" (30/11, BRT): gasto distribuído por hora, 1 venda às 18h sem UTM (produto sem funil)
+  const w = [0,0,1,1,1,2,3,4,5,6,6,6,7,6,6,5,5,4,4,3,3,4,4,3]; const tot = w.reduce((a, b) => a + b);
+  let acc = 0; const ins = db.prepare("INSERT INTO spend_hourly(project_id,hour_at,source,spend_cents) VALUES(1,?,'demo',?)");
+  w.forEach((x, h) => { const c = h === 23 ? 6615 - acc : Math.round(6615 * x / tot); acc += c; ins.run(new Date(Date.UTC(2026, 10, 30, h + 3)).toISOString(), c); });
+  db.exec(`INSERT INTO orders(id,project_id,provider,external_id,status,status_at,created_at) VALUES(900,1,'wiven','demo-1','paid','2026-11-30T21:10:00Z','2026-11-30T21:10:00Z');
+  INSERT INTO order_item(order_id,sku,amount_cents) VALUES(900,'Traço e som',6100);
+  INSERT INTO money_event(order_id,kind,amount_cents,at,event_key) VALUES(900,'payment',6100,'2026-11-30T21:10:00Z','demo-1');`);
 }

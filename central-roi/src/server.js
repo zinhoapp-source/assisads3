@@ -1,7 +1,7 @@
 import http from 'node:http';
 import { readFileSync } from 'node:fs';
 import { openDb } from './db.js';
-import { seed } from './seed.js';
+import { seed, seedDemo } from './seed.js';
 import * as d from './domain.js';
 
 export function createApp(db) {
@@ -15,6 +15,8 @@ export function createApp(db) {
       let r;
       if ((r = url.pathname.match(/^\/api\/projects\/(\d+)\/dashboard$/)))
         return send(200, d.dashboard(db, d.projectFor(db, m, r[1]), url.searchParams.get('from') ?? '0000', url.searchParams.get('to') ?? '9999'));
+      if ((r = url.pathname.match(/^\/api\/projects\/(\d+)\/summary$/)))
+        return send(200, d.summary(db, d.projectFor(db, m, r[1]), url.searchParams.get('from'), url.searchParams.get('to')));
       if ((r = url.pathname.match(/^\/api\/projects\/(\d+)\/sales$/)) && req.method === 'POST')
         return send(200, d.ingestSale(db, d.projectFor(db, m, r[1], true), body));
       if ((r = url.pathname.match(/^\/api\/projects\/(\d+)\/pix$/)) && req.method === 'POST')
@@ -29,6 +31,6 @@ export function createApp(db) {
 }
 if (import.meta.url === `file://${process.argv[1]}`) {
   const db = openDb(process.env.DB ?? ':memory:');
-  if (!db.prepare('SELECT 1 FROM workspace').get()) seed(db);
+  if (!db.prepare('SELECT 1 FROM workspace').get()) { seed(db); seedDemo(db); }
   http.createServer(createApp(db)).listen(process.env.PORT ?? 3000, () => console.log('Central ROI on :' + (process.env.PORT ?? 3000)));
 }
