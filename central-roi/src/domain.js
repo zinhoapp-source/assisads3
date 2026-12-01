@@ -26,8 +26,8 @@ export function ingestSale(db, project, ev) {
     if (ins.attempts > 1) return { duplicate: true };
     let o = db.prepare('SELECT * FROM orders WHERE project_id=? AND provider=? AND external_id=?').get(project.id, ev.provider, ev.order_id);
     if (!o) {
-      o = db.prepare(`INSERT INTO orders(project_id,provider,external_id,status,status_at,method,utm_source,utm_campaign,created_at) VALUES(?,?,?,?,?,?,?,?,?) RETURNING *`)
-        .get(project.id, ev.provider, ev.order_id, ev.status, ev.at, ev.method ?? null, ev.utm_source ?? null, ev.utm_campaign ?? null, ev.at);
+      o = db.prepare(`INSERT INTO orders(project_id,provider,external_id,status,status_at,method,utm_source,utm_campaign,utm_content,created_at) VALUES(?,?,?,?,?,?,?,?,?,?) RETURNING *`)
+        .get(project.id, ev.provider, ev.order_id, ev.status, ev.at, ev.method ?? null, ev.utm_source ?? null, ev.utm_campaign ?? null, ev.utm_content ?? null, ev.at);
       for (const it of ev.items ?? []) db.prepare('INSERT INTO order_item(order_id,sku,kind,amount_cents) VALUES(?,?,?,?)').run(o.id, it.sku, it.kind ?? 'front', it.amount_cents);
     } else if (ev.at >= o.status_at) {
       db.prepare('UPDATE orders SET status=?,status_at=? WHERE id=?').run(ev.status, ev.at, o.id);

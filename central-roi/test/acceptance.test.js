@@ -79,3 +79,19 @@ test('import CSV Meta: hierarquia, roll-up e reimportação idempotente', () => 
   assert.equal(listEntities(db, other, 'campaign', '0000', '9999').items.length, 0);
   assert.throws(() => importMetaCsv(db, p, 'a;b\n1;2'), /colunas obrigatórias/);
 });
+import * as st from '../src/settings.js';
+test('tags, import de vendas por planilha e atribuição auto/manual auditada', () => {
+  const { db, owner, p } = setup(); importMetaCsv(db, p, DEMO_CSV);
+  const t = st.setTag(db, owner, p, 'ts'); assert.equal(t.tag, 'TS'); assert.equal(t.tagged.length, 2);
+  const csv = 'pedido;data;valor;taxa;status;forma;produto;utm_campaign;utm_content\nA1;30/11/2026 18:10;67,00;6,00;Pago;Pix;Traço e som;[TS] Vendas;Vídeo gancho dor\nA2;30/11/2026 19:00;47,00;;Pendente;Boleto;Traço e som;;\nA3;xx;1;;;;;;';
+  const pv = st.previewSalesCsv(csv); assert.equal(pv.ok, 2); assert.equal(pv.errors[0].error, 'data inválida');
+  assert.deepEqual(st.importSalesCsv(db, owner, p, csv), { created: 2, duplicates: 0, errors: pv.errors });
+  assert.equal(st.importSalesCsv(db, owner, p, csv).duplicates, 2);
+  const auto = st.listAttribution(db, p, 'auto'); assert.equal(auto.length, 1); assert.equal(auto[0].ad_name, 'Vídeo gancho dor');
+  const pend = st.listAttribution(db, p, 'pending'); assert.equal(pend.length, 1);
+  st.attributeManual(db, owner, p, pend[0].id, '[TS] Remarketing 7d');
+  assert.equal(st.listAttribution(db, p, 'manual').length, 1);
+  const p3 = d.projectFor(db, d.auth(db, 'tok-owner-2'), 3, true);
+  assert.throws(() => st.attributeManual(db, owner, p3, pend[0].id, '[TS] Remarketing 7d'), /não pertence/);
+  assert.equal(d.details(db, p, '2026-11-30', '2026-11-30').money.net_cents, 6100);
+});

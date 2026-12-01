@@ -134,7 +134,7 @@ async function loadCamp(){const [f,t]=range();camp=await api(`/api/projects/${pr
 function renderCamp(){if(camp.error){pg.innerHTML=`<div class="card">${camp.error}</div>`;return}const T=camp.total,its=camp.items.filter(i=>i.name.toLowerCase().includes(q.toLowerCase()));
   const k=(l,v,c='')=>`<div class="card"><div class="lbl">${l}</div><div class="val ${c}">${v}</div></div>`;
   pg.innerHTML=`<div style="display:grid;gap:12px"><div class="kpis">${k('Gasto',brl(T.spend))}${k('Faturamento',brl(T.revenue))}${k('Lucro',brl(T.profit),cls(T.profit))}${k('ROAS',roas(T.roas),T.roas!=null&&T.roas<1?'neg':'')}${k('Vendas',T.purchases)}${k('CPA',brl(T.cpa))}</div>
-  <div class="lv">${[['campaign','Campanhas'],['adset','Conjuntos'],['ad','Anúncios']].map(([v,l])=>`<button data-l="${v}" class="${lvl===v?'on':''}">${l}</button>`).join('')}<button id="imp">⇪ Importar CSV</button><button id="exp">⇩ Exportar</button></div>
+  <div class="lv">${[['campaign','Campanhas'],['adset','Conjuntos'],['ad','Anúncios']].map(([v,l])=>`<button data-l="${v}" class="${lvl===v?'on':''}">${l}</button>`).join('')}<button id="att">Atribuição</button><button id="imp">⇪ Importar CSV</button><button id="exp">⇩ Exportar</button></div>
   <input type="search" id="qs" placeholder="Buscar…" value="${q}" aria-label="Buscar">
   <div class="card tw"><table><tr><th>${{campaign:'Campanha',adset:'Conjunto',ad:'Anúncio'}[lvl]}</th><th>Veiculação</th><th>Orçamento</th><th>Gasto</th><th>Lucro</th><th>ROAS</th><th>Vendas</th><th>CPA</th><th>Faturamento</th><th>CTR</th><th>CPC</th></tr>
   ${its.length?its.map(i=>`<tr><td style="max-width:180px;overflow:hidden;text-overflow:ellipsis">${i.name}</td><td class="st ${i.status==='active'?'pos':'mut'}">${i.status==='active'?'Ativa':i.status??'—'}</td><td>${i.budget_cents?`${i.budget_type??''} ${brl(i.budget_cents)}/dia`:'—'}</td><td>${brl(i.spend)}</td><td class="${cls(i.profit)}">${brl(i.profit)}</td><td>${roas(i.roas)}</td><td>${i.purchases}</td><td>${brl(i.cpa)}</td><td>${brl(i.revenue)}</td><td>${pct(i.ctr)}</td><td>${brl(i.cpc)}</td></tr>`).join(''):`<tr><td colspan="11" class="mut">Nada no período. Importe o CSV do Gerenciador de Anúncios.</td></tr>`}
@@ -142,6 +142,7 @@ function renderCamp(){if(camp.error){pg.innerHTML=`<div class="card">${camp.erro
   <p class="mut">Faturamento e ROAS desta tela são os <b>atribuídos pela Meta</b>. O Dashboard usa o caixa confirmado.</p></div>`;
   pg.querySelectorAll('[data-l]').forEach(b=>b.onclick=()=>{lvl=b.dataset.l;loadCamp()});
   qs.oninput=e=>{q=e.target.value;renderCamp();const i=document.getElementById('qs');i.focus();i.setSelectionRange(q.length,q.length)};
+  att.onclick=()=>{page='attr';renderAttr()};
   exp.onclick=()=>{const rows=[['nome','gasto','faturamento','lucro','roas','vendas','cpa'],...its.map(i=>[i.name,i.spend/100,i.revenue/100,i.profit/100,i.roas??'',i.purchases,i.cpa==null?'':i.cpa/100])];
     const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\\uFEFF'+rows.map(r=>r.map(v=>`"${String(v).replace(/"/g,'""')}"`).join(';')).join('\\n')],{type:'text/csv'}));a.download=`campanhas-${lvl}.csv`;a.click()};
   imp.onclick=()=>{const f=document.createElement('input');f.type='file';f.accept='.csv,text/csv';f.onchange=async()=>{const r=await fetch(`/api/projects/${proj.value}/import/meta-csv`,{method:'POST',headers:{authorization:'Bearer '+TOKEN,'content-type':'text/csv'},body:await f.files[0].text()}).then(r=>r.json());
@@ -152,6 +153,35 @@ function renderAna(){const f=last.funnel,m=last.money;const st=[['Impressões',f
   <div class="funnel">${st.map(([l,v,r])=>`<div><div class="mut" style="font-size:12px">${l}</div><b>${v??'—'}</b><i style="height:${lg(v)}px"></i>${r===undefined?'<div style="height:26px"></div>':`<div class="delta" style="display:inline-block;margin-top:6px">${pct(r)}</div>`}</div>`).join('')}</div></div>
   <div class="kpis">${[['Custo por clique',cost(f.clicks)],['Custo por visita',cost(f.visits)],['Custo por checkout',cost(f.checkouts)],['Custo por compra',cost(f.purchases)],['Faturamento',brl(m.net_cents)],['Ticket médio',brl(m.paid_orders?Math.round(m.net_cents/m.paid_orders):null)]].map(([l,v])=>`<div class="card"><div class="lbl">${l}</div><div class="val">${v}</div></div>`).join('')}</div>
   <p class="mut">Funil usa a captura mais recente do período. Percentual = etapa ÷ etapa anterior.</p></div>`}
-function renderCfg(){pg.innerHTML=`<div class="card"><b>Configurações</b><p class="mut">Em construção: Dashboards, Conectar contas, Plataformas de venda, Importar vendas, Alertas, Usuários, Código de rastreio, Tags, Parâmetros de URL.</p></div>`}
+const post=(u,b,ct='application/json')=>fetch(u,{method:'POST',headers:{authorization:'Bearer '+TOKEN,'content-type':ct},body:ct.includes('json')?JSON.stringify(b):b}).then(r=>r.json());
+const esc=v=>String(v??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+async function renderCfg(){const P=`/api/projects/${proj.value}`,c=await api(P+'/settings');if(c.error){pg.innerHTML=`<div class="card">${c.error}</div>`;return}
+  pg.innerHTML=`<div style="display:grid;gap:12px">
+  <div class="card"><b>Tags</b><p class="mut">Campanhas com <b>[TAG]</b> no nome contam como gasto deste funil.</p>
+   <div class="row"><input type="search" id="tg" value="${esc(c.tag)}" placeholder="Ex.: TS" aria-label="Tag"><button class="btn" style="width:auto;margin:0;padding:9px 16px" id="tgs">Salvar</button></div>
+   <p class="mut">${c.tagged.length} com tag · <span class="${c.untagged.length?'neg':''}">${c.untagged.length} sem tag</span></p>${c.untagged.map(n=>`<div class="kv"><span>${esc(n)}</span><span class="neg st">sem tag</span></div>`).join('')}</div>
+  <div class="card"><b>Parâmetros de URL</b><p class="mut">Cole no campo “Parâmetros de URL” de cada anúncio na Meta.</p>
+   <div style="background:var(--bg);border-radius:10px;padding:10px;font:12px ui-monospace,monospace;word-break:break-all">${esc(c.url_template)}</div><button class="btn" id="cp">Copiar</button></div>
+  <div class="card"><b>Importar vendas</b><p class="mut">Planilha com colunas: pedido, data, valor (obrigatórias) · taxa, status, forma, produto, utm_campaign, utm_content.</p>
+   <button class="btn" id="up">Enviar planilha</button><div id="pv"></div></div>
+  <div class="card"><b>Em breve</b><p class="mut">Dashboards, Conectar contas (aguarda token Meta), Plataformas de venda (aguarda Wiven), Alertas, Usuários, Código de rastreio, Checklist.</p></div></div>`;
+  tgs.onclick=async()=>{const r=await post(P+'/tag',{tag:tg.value});if(r.error)window.alert(r.error);renderCfg()};
+  cp.onclick=()=>{navigator.clipboard?.writeText(c.url_template);cp.textContent='Copiado ✓'};
+  up.onclick=()=>{const f=document.createElement('input');f.type='file';f.accept='.csv,text/csv';f.onchange=async()=>{const txt=await f.files[0].text(),v=await post(P+'/import/sales-csv/preview',txt,'text/csv');
+    if(v.error)return pv.innerHTML=`<p class="neg">${v.error}</p>`;
+    pv.innerHTML=v.missing.length?`<p class="neg">Faltam colunas: ${v.missing.join(', ')}</p>`:`<p><b>${v.ok}</b> vendas prontas · <span class="${v.errors.length?'neg':''}">${v.errors.length} com erro</span></p>
+     ${v.errors.slice(0,5).map(e=>`<div class="kv mut"><span>linha ${e.line}</span><span class="neg">${e.error}</span></div>`).join('')}
+     <div class="tw"><table><tr><th>Pedido</th><th>Data</th><th>Valor</th><th>Status</th><th>Forma</th></tr>${v.rows.filter(r=>!r.error).slice(0,5).map(r=>`<tr><td>${esc(r.id)}</td><td>${new Date(r.at).toLocaleString('pt-BR',{timeZone:'America/Sao_Paulo'})}</td><td>${brl(r.amount_cents)}</td><td>${r.status}</td><td>${r.method??'—'}</td></tr>`).join('')}</table></div>
+     <button class="btn" id="go">Finalizar importação</button>`;
+    if(window.go)go.onclick=async()=>{const r=await post(P+'/import/sales-csv',txt,'text/csv');pv.innerHTML=r.error?`<p class="neg">${r.error}</p>`:`<p class="pos">${r.created} importadas · ${r.duplicates} já existiam</p>`;load()}};f.click()}}
+let afil='pending';
+async function renderAttr(){const P=`/api/projects/${proj.value}`,[rows,ads]=await Promise.all([api(`${P}/attribution?filter=${afil}`),api(`${P}/campaigns?level=ad&from=0000&to=9999`)]);
+  pg.innerHTML=`<div style="display:grid;gap:12px"><div class="row"><button class="ib" id="bk" aria-label="Voltar">‹</button><b>Atribuição de vendas</b></div>
+  <div class="lv">${[['pending','Pendentes'],['auto','Automáticas'],['manual','Manuais'],['all','Todas']].map(([v,l])=>`<button data-a="${v}" class="${afil===v?'on':''}">${l}</button>`).join('')}</div>
+  <div class="card">${rows.length?rows.map(o=>`<div class="kv"><span>${esc(o.external_id)} · <b>${brl(o.net_cents)}</b><div class="mut">${new Date(o.created_at).toLocaleString('pt-BR',{timeZone:'America/Sao_Paulo',day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})} · ${esc(o.utm_campaign??'sem UTM')}</div>
+   ${o.attribution?`<div class="${o.attribution==='auto'?'pos':''}" style="font-size:13px">${o.attribution==='auto'?'Automática':'Manual'} → ${esc(o.ad_name)}</div>`:''}</span>
+   <select data-o="${o.id}" aria-label="Atribuir" style="max-width:130px;font-size:13px;padding:6px"><option value="">${o.attribution?'Trocar…':'Atribuir…'}</option>${ads.items.map(a=>`<option value="${esc(a.ext_id)}">${esc(a.name)}</option>`).join('')}</select></div>`).join(''):'<p class="mut">Nenhuma venda neste filtro.</p>'}</div></div>`;
+  bk.onclick=()=>{page='camp';show()};pg.querySelectorAll('[data-a]').forEach(b=>b.onclick=()=>{afil=b.dataset.a;renderAttr()});
+  pg.querySelectorAll('[data-o]').forEach(sl=>sl.onchange=async()=>{if(!sl.value)return;const r=await post(`${P}/attribution/${sl.dataset.o}`,{ad:sl.value});if(r.error)window.alert(r.error);renderAttr()})}
 proj.onchange=()=>{load().then(()=>page!=='dash'&&show())};per.onchange=()=>{load().then(()=>page!=='dash'&&show())};boot();
 </script></body></html>

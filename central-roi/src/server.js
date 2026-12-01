@@ -4,6 +4,7 @@ import { openDb } from './db.js';
 import { seed, seedDemo } from './seed.js';
 import * as d from './domain.js';
 import * as c from './campaigns.js';
+import * as st from './settings.js';
 
 export function createApp(db) {
   return async (req, res) => {
@@ -22,6 +23,14 @@ export function createApp(db) {
         return send(200, c.listEntities(db, d.projectFor(db, m, r[1]), url.searchParams.get('level') ?? 'campaign', url.searchParams.get('from'), url.searchParams.get('to')));
       if ((r = url.pathname.match(/^\/api\/projects\/(\d+)\/import\/meta-csv$/)) && req.method === 'POST')
         return send(200, c.importMetaCsv(db, d.projectFor(db, m, r[1], true), raw));
+      const P = (re, w) => (r = url.pathname.match(re)) && d.projectFor(db, m, r[1], w);
+      let pj;
+      if (req.method === 'GET' && (pj = P(/^\/api\/projects\/(\d+)\/settings$/))) return send(200, { ...st.tagStatus(db, pj), url_template: st.URL_TEMPLATE });
+      if (req.method === 'POST' && (pj = P(/^\/api\/projects\/(\d+)\/tag$/, true))) return send(200, st.setTag(db, m, pj, body.tag));
+      if (req.method === 'POST' && (pj = P(/^\/api\/projects\/(\d+)\/import\/sales-csv\/preview$/, true))) return send(200, st.previewSalesCsv(raw));
+      if (req.method === 'POST' && (pj = P(/^\/api\/projects\/(\d+)\/import\/sales-csv$/, true))) return send(200, st.importSalesCsv(db, m, pj, raw));
+      if (req.method === 'GET' && (pj = P(/^\/api\/projects\/(\d+)\/attribution$/))) return send(200, st.listAttribution(db, pj, url.searchParams.get('filter')));
+      if (req.method === 'POST' && (pj = P(/^\/api\/projects\/(\d+)\/attribution\/(\d+)$/, true))) return send(200, st.attributeManual(db, m, pj, r[2], body.ad));
       if ((r = url.pathname.match(/^\/api\/projects\/(\d+)\/details$/)))
         return send(200, d.details(db, d.projectFor(db, m, r[1]), url.searchParams.get('from'), url.searchParams.get('to')));
       if ((r = url.pathname.match(/^\/api\/projects\/(\d+)\/sales$/)) && req.method === 'POST')

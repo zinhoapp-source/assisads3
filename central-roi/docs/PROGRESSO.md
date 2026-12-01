@@ -20,6 +20,12 @@ Stack: Node 22, `node:sqlite`, zero dependências. Migração p/ PostgreSQL plan
 - Analytics › Visão geral: funil impressões→compras com taxas e custo por etapa.
 - 8 testes de aceite passando.
 
+## Ciclo 4 — Configurações e Atribuição
+- Tags por projeto (`[TAG]` no nome da campanha) com lista de campanhas sem tag; parâmetros de URL prontos para copiar.
+- Importar vendas por planilha: prévia com erros por linha, data BR, decimal BR, reimportação sem duplicar.
+- Atribuição automática por utm_content/utm_campaign; manual auditada; filtro pendentes/automáticas/manuais.
+- Token Meta: adiado pelo usuário. 9 testes passando.
+
 ## Arquitetura (resumo)
 `src/db.js` esquema · `src/domain.js` regras (auth/escopo, ingestão idempotente, Pix, dashboard) · `src/server.js` HTTP · `public/index.html` painel mobile.
 Dinheiro em centavos; instantes em UTC; fuso por projeto. Métrica sem denominador → `null` (“—”).
