@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { openDb } from './db.js';
 import { seed, seedDemo } from './seed.js';
 import * as d from './domain.js';
+import * as c from './campaigns.js';
 
 export function createApp(db) {
   return async (req, res) => {
@@ -10,13 +11,17 @@ export function createApp(db) {
     try {
       const url = new URL(req.url, 'http://x');
       if (url.pathname === '/') { res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }); return res.end(readFileSync(new URL('../public/index.html', import.meta.url))); }
-      let body = {}; if (req.method === 'POST') { let s = ''; for await (const c of req) s += c; body = s ? JSON.parse(s) : {}; }
+      let body = {}, raw = ''; if (req.method === 'POST') { for await (const ch of req) raw += ch; body = raw && (req.headers['content-type'] ?? '').includes('json') ? JSON.parse(raw) : {}; }
       const m = d.auth(db, (req.headers.authorization ?? '').replace('Bearer ', ''));
       let r;
       if ((r = url.pathname.match(/^\/api\/projects\/(\d+)\/dashboard$/)))
         return send(200, d.dashboard(db, d.projectFor(db, m, r[1]), url.searchParams.get('from') ?? '0000', url.searchParams.get('to') ?? '9999'));
       if ((r = url.pathname.match(/^\/api\/projects\/(\d+)\/summary$/)))
         return send(200, d.summary(db, d.projectFor(db, m, r[1]), url.searchParams.get('from'), url.searchParams.get('to')));
+      if ((r = url.pathname.match(/^\/api\/projects\/(\d+)\/campaigns$/)))
+        return send(200, c.listEntities(db, d.projectFor(db, m, r[1]), url.searchParams.get('level') ?? 'campaign', url.searchParams.get('from'), url.searchParams.get('to')));
+      if ((r = url.pathname.match(/^\/api\/projects\/(\d+)\/import\/meta-csv$/)) && req.method === 'POST')
+        return send(200, c.importMetaCsv(db, d.projectFor(db, m, r[1], true), raw));
       if ((r = url.pathname.match(/^\/api\/projects\/(\d+)\/details$/)))
         return send(200, d.details(db, d.projectFor(db, m, r[1]), url.searchParams.get('from'), url.searchParams.get('to')));
       if ((r = url.pathname.match(/^\/api\/projects\/(\d+)\/sales$/)) && req.method === 'POST')

@@ -14,6 +14,12 @@ Stack: Node 22, `node:sqlite`, zero dependências. Migração p/ PostgreSQL plan
 | Adaptador Wiven | **bloqueado**: falta doc oficial de payload e assinatura. Hoje há só o evento normalizado `POST /api/projects/:id/sales` |
 | Meta Insights / CAPI | não iniciado: falta app Meta + token |
 
+## Ciclo 2–3 (01/12/2026) — Dashboard completo, Campanhas, Analytics
+- Dashboard: abas Resumo, Funis, Dinheiro, Horários, Vendas (`/summary`, `/details`), comparação com período anterior.
+- Campanhas: import do CSV do Gerenciador (PT/EN, `;`/`,`, decimal BR), hierarquia campanha›conjunto›anúncio com roll-up idempotente, tabela, busca, exportação CSV.
+- Analytics › Visão geral: funil impressões→compras com taxas e custo por etapa.
+- 8 testes de aceite passando.
+
 ## Arquitetura (resumo)
 `src/db.js` esquema · `src/domain.js` regras (auth/escopo, ingestão idempotente, Pix, dashboard) · `src/server.js` HTTP · `public/index.html` painel mobile.
 Dinheiro em centavos; instantes em UTC; fuso por projeto. Métrica sem denominador → `null` (“—”).

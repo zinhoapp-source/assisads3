@@ -10,7 +10,14 @@ export function seed(db) {
    (1,'2026-11-28','x','x',0,0,0,0,0,0);`);
   db.exec(`DELETE FROM ad_insight WHERE source='x'`);
 }
+import { importMetaCsv } from './campaigns.js';
+export const DEMO_CSV = `Início dos relatórios;Nome da campanha;Nome do conjunto de anúncios;Nome do anúncio;Valor usado (BRL);Impressões;Cliques no link;Compras;Valor de conversão da compra
+2026-11-30;[TS] Vendas Traço e Som – CBO;Aberto 25-45;Vídeo gancho dor;30,10;980;17;1;67,00
+2026-11-30;[TS] Vendas Traço e Som – CBO;Aberto 25-45;Carrossel antes-depois;12,05;420;6;0;0
+2026-11-30;[TS] Remarketing 7d;Visitantes 7d;Vídeo depoimento;24,00;700;12;0;0`;
 export function seedDemo(db) {
+  importMetaCsv(db, { id: 1 }, DEMO_CSV, 'demo');
+  db.exec(`UPDATE ad_entity SET status='active', budget_cents=3500, budget_type='CBO' WHERE level='campaign'`);
   db.exec(`INSERT INTO ad_insight(project_id,day,source,captured_at,spend_cents,impressions,clicks,visits,checkouts,purchases) VALUES(1,'2026-11-30','demo_ontem','2026-12-01T03:30:00Z',6615,2100,35,18,4,1)`);
   // demo "Ontem" (30/11, BRT): gasto distribuído por hora, 1 venda às 18h sem UTM (produto sem funil)
   const w = [0,0,1,1,1,2,3,4,5,6,6,6,7,6,6,5,5,4,4,3,3,4,4,3]; const tot = w.reduce((a, b) => a + b);

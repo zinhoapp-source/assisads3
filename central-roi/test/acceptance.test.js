@@ -65,3 +65,17 @@ test('abas: fluxo do dinheiro, bump, aprovação por forma e dia a dia', () => {
   assert.equal(x.days[0].bumps, 1); assert.equal(x.days[0].profit_cents, 1594);
   assert.equal(x.heat[0].n, 1); assert.equal(x.recent.length, 2);
 });
+import { importMetaCsv, listEntities } from '../src/campaigns.js';
+import { DEMO_CSV } from '../src/seed.js';
+test('import CSV Meta: hierarquia, roll-up e reimportação idempotente', () => {
+  const { db, p } = setup();
+  assert.deepEqual(importMetaCsv(db, p, DEMO_CSV), { imported_rows: 3, level: 'ad' });
+  importMetaCsv(db, p, DEMO_CSV);
+  const c = listEntities(db, p, 'campaign', '2026-11-30', '2026-11-30');
+  assert.equal(c.items.length, 2); assert.equal(c.total.spend, 6615); assert.equal(c.total.purchases, 1);
+  assert.equal(c.items[0].spend, 4215); assert.equal(c.items[0].roas.toFixed(2), '1.59');
+  assert.equal(listEntities(db, p, 'ad', '2026-11-30', '2026-11-30').items.length, 3);
+  const other = d.projectFor(db, d.auth(db, 'tok-owner-2'), 3);
+  assert.equal(listEntities(db, other, 'campaign', '0000', '9999').items.length, 0);
+  assert.throws(() => importMetaCsv(db, p, 'a;b\n1;2'), /colunas obrigatórias/);
+});

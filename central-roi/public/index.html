@@ -31,6 +31,11 @@ nav a{flex:1;text-align:center;color:var(--mut);text-decoration:none;font-size:1
 .hm{display:grid;grid-template-columns:28px repeat(24,minmax(0,1fr)) 22px;gap:2px;font-size:10px;color:var(--mut)}.hm span{overflow:visible;white-space:nowrap}.hm b{aspect-ratio:1;min-width:0;border-radius:3px;background:var(--line)}
 .kv{display:flex;justify-content:space-between;padding:10px 0;border-bottom:1px solid var(--line)}.kv:last-child{border:0}
 main>*,.card,#out>div{min-width:0}.hm{min-width:0}
+.kpis{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.kpis .card{padding:10px 12px}.kpis .val{font-size:18px}
+.lv{display:flex;gap:4px;overflow-x:auto}.lv button{background:var(--card);border:1px solid var(--line);color:var(--mut);border-radius:999px;padding:7px 12px;white-space:nowrap}.lv button.on{color:var(--tx);border-color:var(--acc)}
+.st{font-size:12px}.st:before{content:"● "}.funnel{display:grid;grid-template-columns:repeat(5,1fr);gap:4px;align-items:end}.funnel div{text-align:center}.funnel i{display:block;margin:6px auto 0;border-radius:6px;background:linear-gradient(var(--acc),#a86c0c);width:100%}
+input[type=search]{width:100%;background:var(--bg);border:1px solid var(--line);color:var(--tx);border-radius:10px;padding:9px 12px;font-size:15px}
+[hidden]{display:none!important}
 </style></head><body>
 <header><div class="logo">CENTRAL <span>ROI</span></div><div class="sp"></div><button class="ib" id="eye" aria-label="Esconder valores">👁</button></header>
 <main id="app">
@@ -38,9 +43,9 @@ main>*,.card,#out>div{min-width:0}.hm{min-width:0}
     <select id="per" aria-label="Período"><option value="0">Hoje</option><option value="1" selected>Ontem</option><option value="7">7 dias</option><option value="30">30 dias</option></select></div>
   <div id="alertBox"></div>
   <div class="tabs" role="tablist" id="tabs"><button role="tab" aria-selected="true" data-t="resumo">Resumo</button><button role="tab" data-t="funis">Funis</button><button role="tab" data-t="dinheiro">Dinheiro</button><button role="tab" data-t="horarios">Horários</button><button role="tab" data-t="vendas">Vendas</button></div>
-  <div id="out"></div>
+  <div id="out"></div><div id="pg" hidden></div>
 </main>
-<nav><a class="on" href="#"><div>▦</div>Dashboard</a><a href="#"><div>▥</div>Campanhas</a><a href="#"><div>◐</div>Analytics</a><a href="#"><div>⚙</div>Configurações</a></nav>
+<nav id="nav"><a class="on" href="#" data-p="dash"><div>▦</div>Dashboard</a><a href="#" data-p="camp"><div>▥</div>Campanhas</a><a href="#" data-p="ana"><div>◐</div>Analytics</a><a href="#" data-p="cfg"><div>⚙</div>Configurações</a></nav>
 <script>
 const TOKEN='tok-owner-1', TODAY='2026-12-01'; // demo
 const brl=c=>c==null?'—':(c/100).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
@@ -122,5 +127,31 @@ function hourBars(h){const W=320,H=150,mx=Math.max(1,...h.map(x=>Math.max(x.spen
   return `<svg viewBox="0 0 ${W} ${H}" width="100%">${h.map((o,i)=>`<rect x="${x(i)-bw/2}" y="${y(o.spend)}" width="${bw}" height="${H-20-y(o.spend)}" rx="2" fill="${o.revenue<o.spend?'#7a2e2e':'var(--mut)'}"/>`).join('')}
   <path d="${h.map((o,i)=>`${i?'L':'M'}${x(i)},${y(o.revenue)}`).join('')}" fill="none" stroke="var(--tx)" stroke-width="2"/>${[0,6,12,18,23].map(i=>`<text x="${x(i)}" y="${H-4}" fill="var(--mut)" font-size="10" text-anchor="middle">${String(i).padStart(2,'0')}</text>`).join('')}</svg>
   <div class="leg"><span><i style="background:var(--mut)"></i>Investimento</span><span><i style="background:#7a2e2e"></i>Hora no prejuízo</span><span><i style="background:var(--tx)"></i>Faturamento</span></div>`}
-proj.onchange=load;per.onchange=load;boot();
+let page='dash',lvl='campaign',camp,q='';
+nav.onclick=e=>{const a=e.target.closest('a');if(!a)return;e.preventDefault();page=a.dataset.p;nav.querySelectorAll('a').forEach(x=>x.classList.toggle('on',x===a));show()};
+function show(){const d=page==='dash';tabs.hidden=!d;out.hidden=!d;alertBox.hidden=!d;pg.hidden=d;if(d)return render();page==='camp'?loadCamp():page==='ana'?renderAna():renderCfg()}
+async function loadCamp(){const [f,t]=range();camp=await api(`/api/projects/${proj.value}/campaigns?level=${lvl}&from=${f}&to=${t}`);renderCamp()}
+function renderCamp(){if(camp.error){pg.innerHTML=`<div class="card">${camp.error}</div>`;return}const T=camp.total,its=camp.items.filter(i=>i.name.toLowerCase().includes(q.toLowerCase()));
+  const k=(l,v,c='')=>`<div class="card"><div class="lbl">${l}</div><div class="val ${c}">${v}</div></div>`;
+  pg.innerHTML=`<div style="display:grid;gap:12px"><div class="kpis">${k('Gasto',brl(T.spend))}${k('Faturamento',brl(T.revenue))}${k('Lucro',brl(T.profit),cls(T.profit))}${k('ROAS',roas(T.roas),T.roas!=null&&T.roas<1?'neg':'')}${k('Vendas',T.purchases)}${k('CPA',brl(T.cpa))}</div>
+  <div class="lv">${[['campaign','Campanhas'],['adset','Conjuntos'],['ad','Anúncios']].map(([v,l])=>`<button data-l="${v}" class="${lvl===v?'on':''}">${l}</button>`).join('')}<button id="imp">⇪ Importar CSV</button><button id="exp">⇩ Exportar</button></div>
+  <input type="search" id="qs" placeholder="Buscar…" value="${q}" aria-label="Buscar">
+  <div class="card tw"><table><tr><th>${{campaign:'Campanha',adset:'Conjunto',ad:'Anúncio'}[lvl]}</th><th>Veiculação</th><th>Orçamento</th><th>Gasto</th><th>Lucro</th><th>ROAS</th><th>Vendas</th><th>CPA</th><th>Faturamento</th><th>CTR</th><th>CPC</th></tr>
+  ${its.length?its.map(i=>`<tr><td style="max-width:180px;overflow:hidden;text-overflow:ellipsis">${i.name}</td><td class="st ${i.status==='active'?'pos':'mut'}">${i.status==='active'?'Ativa':i.status??'—'}</td><td>${i.budget_cents?`${i.budget_type??''} ${brl(i.budget_cents)}/dia`:'—'}</td><td>${brl(i.spend)}</td><td class="${cls(i.profit)}">${brl(i.profit)}</td><td>${roas(i.roas)}</td><td>${i.purchases}</td><td>${brl(i.cpa)}</td><td>${brl(i.revenue)}</td><td>${pct(i.ctr)}</td><td>${brl(i.cpc)}</td></tr>`).join(''):`<tr><td colspan="11" class="mut">Nada no período. Importe o CSV do Gerenciador de Anúncios.</td></tr>`}
+  <tr class="sum"><td>Total (${its.length})</td><td>—</td><td>—</td><td>${brl(T.spend)}</td><td class="${cls(T.profit)}">${brl(T.profit)}</td><td>${roas(T.roas)}</td><td>${T.purchases}</td><td>${brl(T.cpa)}</td><td>${brl(T.revenue)}</td><td>${pct(T.ctr)}</td><td>${brl(T.cpc)}</td></tr></table></div>
+  <p class="mut">Faturamento e ROAS desta tela são os <b>atribuídos pela Meta</b>. O Dashboard usa o caixa confirmado.</p></div>`;
+  pg.querySelectorAll('[data-l]').forEach(b=>b.onclick=()=>{lvl=b.dataset.l;loadCamp()});
+  qs.oninput=e=>{q=e.target.value;renderCamp();const i=document.getElementById('qs');i.focus();i.setSelectionRange(q.length,q.length)};
+  exp.onclick=()=>{const rows=[['nome','gasto','faturamento','lucro','roas','vendas','cpa'],...its.map(i=>[i.name,i.spend/100,i.revenue/100,i.profit/100,i.roas??'',i.purchases,i.cpa==null?'':i.cpa/100])];
+    const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\\uFEFF'+rows.map(r=>r.map(v=>`"${String(v).replace(/"/g,'""')}"`).join(';')).join('\\n')],{type:'text/csv'}));a.download=`campanhas-${lvl}.csv`;a.click()};
+  imp.onclick=()=>{const f=document.createElement('input');f.type='file';f.accept='.csv,text/csv';f.onchange=async()=>{const r=await fetch(`/api/projects/${proj.value}/import/meta-csv`,{method:'POST',headers:{authorization:'Bearer '+TOKEN,'content-type':'text/csv'},body:await f.files[0].text()}).then(r=>r.json());
+    window.alert(r.error??`${r.imported_rows} linhas importadas (nível: ${r.level})`);loadCamp()};f.click()}}
+function renderAna(){const f=last.funnel,m=last.money;const st=[['Impressões',f.impressions],['Cliques',f.clicks,f.ctr],['Visitas',f.visits,f.connect_rate],['Checkouts',f.checkouts,f.page_cvr],['Compras',f.purchases,f.checkout_cvr]];
+  const mx=Math.max(1,...st.map(s=>s[1]??0)),lg=v=>v?Math.max(8,Math.log10(v+1)/Math.log10(mx+1)*120):4,cost=v=>v?brl(Math.round(m.spend_cents/v)):'—';
+  pg.innerHTML=`<div style="display:grid;gap:12px"><div class="card"><b>Do anúncio ao ticket médio</b><div class="mut" style="margin:4px 0 12px">Anúncio e página → Checkout e pagamento</div>
+  <div class="funnel">${st.map(([l,v,r])=>`<div><div class="mut" style="font-size:12px">${l}</div><b>${v??'—'}</b><i style="height:${lg(v)}px"></i>${r===undefined?'<div style="height:26px"></div>':`<div class="delta" style="display:inline-block;margin-top:6px">${pct(r)}</div>`}</div>`).join('')}</div></div>
+  <div class="kpis">${[['Custo por clique',cost(f.clicks)],['Custo por visita',cost(f.visits)],['Custo por checkout',cost(f.checkouts)],['Custo por compra',cost(f.purchases)],['Faturamento',brl(m.net_cents)],['Ticket médio',brl(m.paid_orders?Math.round(m.net_cents/m.paid_orders):null)]].map(([l,v])=>`<div class="card"><div class="lbl">${l}</div><div class="val">${v}</div></div>`).join('')}</div>
+  <p class="mut">Funil usa a captura mais recente do período. Percentual = etapa ÷ etapa anterior.</p></div>`}
+function renderCfg(){pg.innerHTML=`<div class="card"><b>Configurações</b><p class="mut">Em construção: Dashboards, Conectar contas, Plataformas de venda, Importar vendas, Alertas, Usuários, Código de rastreio, Tags, Parâmetros de URL.</p></div>`}
+proj.onchange=()=>{load().then(()=>page!=='dash'&&show())};per.onchange=()=>{load().then(()=>page!=='dash'&&show())};boot();
 </script></body></html>
