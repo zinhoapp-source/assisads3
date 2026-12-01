@@ -26,6 +26,10 @@ Stack: Node 22, `node:sqlite`, zero dependências. Migração p/ PostgreSQL plan
 - Atribuição automática por utm_content/utm_campaign; manual auditada; filtro pendentes/automáticas/manuais.
 - Token Meta: adiado pelo usuário. 9 testes passando.
 
+## Ciclo 5 — Analytics profundo
+Criativos, Ofertas e bumps, Páginas de venda (+ rastreador `/t.js` e `POST /collect/:projeto`), Simulador, Financeiro. 10 testes passando.
+Pendentes de credencial: Meta (Insights/CAPI/curva de vídeo), Wiven (webhook). Pendente de decisão: hospedagem.
+
 ## Arquitetura (resumo)
 `src/db.js` esquema · `src/domain.js` regras (auth/escopo, ingestão idempotente, Pix, dashboard) · `src/server.js` HTTP · `public/index.html` painel mobile.
 Dinheiro em centavos; instantes em UTC; fuso por projeto. Métrica sem denominador → `null` (“—”).

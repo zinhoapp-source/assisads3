@@ -11,12 +11,16 @@ export function seed(db) {
   db.exec(`DELETE FROM ad_insight WHERE source='x'`);
 }
 import { importMetaCsv } from './campaigns.js';
-export const DEMO_CSV = `Início dos relatórios;Nome da campanha;Nome do conjunto de anúncios;Nome do anúncio;Valor usado (BRL);Impressões;Cliques no link;Compras;Valor de conversão da compra
-2026-11-30;[TS] Vendas Traço e Som – CBO;Aberto 25-45;Vídeo gancho dor;30,10;980;17;1;67,00
-2026-11-30;[TS] Vendas Traço e Som – CBO;Aberto 25-45;Carrossel antes-depois;12,05;420;6;0;0
-2026-11-30;[TS] Remarketing 7d;Visitantes 7d;Vídeo depoimento;24,00;700;12;0;0`;
+export const DEMO_CSV = `Início dos relatórios;Nome da campanha;Nome do conjunto de anúncios;Nome do anúncio;Valor usado (BRL);Impressões;Cliques no link;Compras;Valor de conversão da compra;Reproduções de vídeo de 3 segundos;Reproduções do vídeo até 25%;Reproduções do vídeo até 50%;Reproduções do vídeo até 75%;Reproduções do vídeo até 100%
+2026-11-30;[TS] Vendas Traço e Som – CBO;Aberto 25-45;Vídeo gancho dor;30,10;980;17;1;67,00;310;180;110;70;40
+2026-11-30;[TS] Vendas Traço e Som – CBO;Aberto 25-45;Carrossel antes-depois;12,05;420;6;0;0;0;0;0;0;0
+2026-11-30;[TS] Remarketing 7d;Visitantes 7d;Vídeo depoimento;24,00;700;12;0;0;150;70;35;20;9`;
 export function seedDemo(db) {
   importMetaCsv(db, { id: 1 }, DEMO_CSV, 'demo');
+  db.exec(`INSERT INTO cost(project_id,name,kind,amount_cents,pct) VALUES(1,'Ferramentas (hospedagem, e-mail)','fixed_monthly',15000,NULL),(1,'Simples Nacional','tax_pct',NULL,6);`);
+  const ev = db.prepare(`INSERT INTO track_event(project_id,session,type,url,utm_source,at) VALUES(1,?,?,?,'FB',?)`);
+  for (let i = 0; i < 18; i++) ev.run('s' + i, 'page_view', i < 14 ? 'tracoesom.com.br/oferta' : 'tracoesom.com.br/vsl', '2026-11-30T' + String(12 + (i % 10)).padStart(2, '0') + ':00:00Z');
+  for (let i = 0; i < 4; i++) ev.run('s' + i, 'initiate_checkout', 'tracoesom.com.br/oferta', '2026-11-30T20:00:00Z');
   db.exec(`UPDATE ad_entity SET status='active', budget_cents=3500, budget_type='CBO' WHERE level='campaign'`);
   db.exec(`INSERT INTO ad_insight(project_id,day,source,captured_at,spend_cents,impressions,clicks,visits,checkouts,purchases) VALUES(1,'2026-11-30','demo_ontem','2026-12-01T03:30:00Z',6615,2100,35,18,4,1)`);
   // demo "Ontem" (30/11, BRT): gasto distribuído por hora, 1 venda às 18h sem UTM (produto sem funil)

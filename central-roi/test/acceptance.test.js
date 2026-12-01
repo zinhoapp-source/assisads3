@@ -95,3 +95,28 @@ test('tags, import de vendas por planilha e atribuição auto/manual auditada', 
   assert.throws(() => st.attributeManual(db, owner, p3, pend[0].id, '[TS] Remarketing 7d'), /não pertence/);
   assert.equal(d.details(db, p, '2026-11-30', '2026-11-30').money.net_cents, 6100);
 });
+import * as an from '../src/analytics.js';
+import { creatives } from '../src/campaigns.js';
+test('criativos, ofertas, páginas e financeiro', () => {
+  const { db, owner, p } = setup(); importMetaCsv(db, p, DEMO_CSV);
+  const cr = creatives(db, p, '2026-11-30', '2026-11-30');
+  assert.equal(cr.items[0].name, 'Vídeo gancho dor'); assert.equal(cr.items[0].stage, 'campeao'); assert.equal(cr.items.find(i => i.name === 'Vídeo depoimento').stage, 'novo');
+  assert.equal(cr.items[0].hook.toFixed(3), (310 / 980).toFixed(3)); assert.equal(cr.items[0].retention[3].toFixed(3), (40 / 310).toFixed(3));
+  assert.equal(creatives(db, p, '2026-12-05', '2026-12-05').items.length, 0);
+  d.ingestSale(db, p, sale());
+  const of = an.offers(db, p, '2026-11-29', '2026-11-29');
+  assert.equal(of.front_orders, 1); assert.equal(of.items.find(i => i.kind === 'bump').attach_rate, 1);
+  an.collect(db, 1, { type: 'page_view', session: 'a', url: 'https://x.com/oferta/?utm_source=FB' });
+  an.collect(db, 1, { type: 'page_view', session: 'a', url: 'https://x.com/oferta' });
+  an.collect(db, 1, { type: 'initiate_checkout', session: 'a', url: 'https://x.com/oferta' });
+  const pg = an.pages(db, p, '0000', '9999'); assert.deepEqual([pg.items[0].url, pg.items[0].visits, pg.items[0].checkouts, pg.items[0].low_sample], ['x.com/oferta', 1, 1, true]);
+  assert.throws(() => an.collect(db, 1, { type: 'purchase', session: 'a', url: 'https://x.com' }), /evento inválido/);
+  an.addCost(db, owner, p, { name: 'Ferramentas', kind: 'fixed_monthly', amount_cents: 3000 });
+  an.addCost(db, owner, p, { name: 'Imposto', kind: 'tax_pct', pct: 10 });
+  assert.throws(() => an.addCost(db, owner, p, { name: 'x', kind: 'tax_pct', pct: 0 }), /valor inválido/);
+  const f = an.finance(db, p, '2026-11-29', '2026-11-29');
+  assert.equal(f.fixed_cents, 100); assert.equal(f.taxes_cents, 880); assert.equal(f.result_cents, 7920 - 6326 - 100 - 880);
+  assert.equal(f.breakeven_revenue_cents, Math.round((6326 + 100) / 0.9));
+  const p3 = d.projectFor(db, d.auth(db, 'tok-owner-2'), 3, true);
+  assert.throws(() => an.deleteCost(db, owner, p3, f.costs[0].id), /não encontrado/);
+});
